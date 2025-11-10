@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Word Guessing Game</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Light gray background */
+            min-height: 100vh;
+        }
+        .game-container {
+            max-width: 600px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        .word-display {
+            letter-spacing: 10px; /* Space out the letters/underscores */
+            font-size: 2.5rem;
+            font-weight: bold;
+        }
+        /* Style for the Hangman visual container */
+        #hangmanVisual {
+            font-size: 1.25rem;
+            line-height: 1.2;
+            color: #ef4444; /* Tailwind red-500 */
+            background-color: #fee2e2; /* Tailwind red-100 */
+            border-radius: 8px;
+            padding: 10px;
+            border: 1px solid #fca5a5;
+            white-space: pre; /* Essential for preserving ASCII formatting */
+        }
+        /* Style for Scrambled Word display */
+        #scrambledDisplay {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #10b981; /* Tailwind emerald-500 */
+            letter-spacing: 4px;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4">
+
+    <div id="gameApp" class="game-container w-full bg-white p-6 md:p-10 rounded-xl">
+        <h1 class="text-3xl font-extrabold text-gray-800 mb-6 text-center">Guess The Word</h1>
+
+        <!-- Difficulty Selector Screen -->
+        <div id="difficultyScreen">
+            <h2 class="text-xl font-semibold mb-4 text-center text-blue-600">Select Difficulty</h2>
+            <div class="flex flex-col space-y-4">
+                <button onclick="startGame('easy')" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg transition duration-200">
+                    Easy (8 Guesses)
+                </button>
+                <button onclick="startGame('medium')" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-4 rounded-lg transition duration-200">
+                    Medium (6 Guesses)
+                </button>
+                <button onclick="startGame('hard')" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-4 rounded-lg transition duration-200">
+                    Hard (4 Guesses)
+                </button>
+            </div>
+        </div>
+
+        <!-- Game Play Screen -->
+        <div id="gamePlayScreen" class="hidden">
+            
+            <div class="text-center mb-6">
+                
+                <!-- Hangman Visual Area -->
+                <div class="flex justify-center mb-6">
+                    <pre id="hangmanVisual" class="font-mono text-left w-32 h-28"></pre>
+                </div>
+                
+                <!-- Scrambled Word Display (Hidden until used) -->
+                <div id="scrambledArea" class="hidden mb-4 p-3 bg-emerald-50 rounded-lg border border-emerald-200">
+                    <p class="text-sm text-gray-600 font-medium mb-1">Unscramble these letters:</p>
+                    <p id="scrambledDisplay"></p>
+                </div>
+
+                <!-- Word Display -->
+                <p id="wordDisplay" class="word-display text-gray-800 tracking-wider mb-4"></p>
+                
+                <!-- Status -->
+                <p class="text-lg font-medium text-gray-600">Guesses Left: <span id="guessesLeft" class="text-red-500 font-extrabold"></span></p>
+                <p class="text-sm text-gray-500 mt-2">Guessed Letters: <span id="guessedLetters" class="font-mono text-gray-700">None</span></p>
+            </div>
+
+            <!-- Guess Input and Buttons -->
+            <div id="inputArea" class="mt-8">
+                
+                <!-- Input Field -->
+                <input type="text" id="guessInput" maxlength="20" 
+                       class="w-full p-3 border border-gray-300 rounded-lg shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-500 text-center text-xl uppercase"
+                       placeholder="Enter letter or word">
+                
+                <!-- Action Buttons -->
+                <div class="flex mt-4 space-x-2">
+                    <button onclick="handleGuess()" id="guessButton" 
+                            class="flex-grow bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-3 rounded-lg shadow transition duration-200">
+                        Submit Guess
+                    </button>
+                    <!-- Hint Button (2 guess cost, reveals one letter) -->
+                    <button onclick="handleHint()" id="hintButton" 
+                            class="bg-pink-600 hover:bg-pink-700 text-white font-bold py-3 px-3 rounded-lg shadow transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                            title="Reveals a letter (Costs 2 Guesses)">
+                        Hint (2)
+                    </button>
+                    <!-- Solve Word Button (3 guess cost, reveals scrambled word) -->
+                    <button onclick="handleScrambleHint()" id="scrambleButton" 
+                            class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-3 rounded-lg shadow transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                            title="Reveals scrambled word (Costs 3 Guesses)">
+                        Solve Word (3)
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Messages/Alerts -->
+            <div id="messageArea" class="mt-4 p-3 rounded-lg text-center font-semibold hidden"></div>
+
+            <!-- Game End Buttons -->
+            <div class="mt-6 text-center space-x-4">
+                <button onclick="nextWord()" id="nextWordButton" 
+                        class="hidden bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-lg shadow transition duration-200">
+                    Next Word
+                </button>
+                <button onclick="returnToDifficulty()" id="difficultySelectButton" 
+                        class="hidden bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-lg shadow transition duration-200">
+                    Change Difficulty
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- HANGMAN VISUAL STAGES (9 stages for 0 up to 8 incorrect guesses) ---
+        const HANGMAN_STAGES = [
+            // Stage 0: 0 incorrect guesses
+            "       \n       \n       \n       \n       \n_____\n",
+            // Stage 1: 1 incorrect guess (Post)
+            "       \n  |    \n  |    \n  |    \n  |    \n_____\n",
+            // Stage 2: 2 incorrect guesses (Top Beam)
+            "  ____ \n  |    \n  |    \n  |    \n  |    \n_____\n",
+            // Stage 3: 3 incorrect guesses (Rope)
+            "  ____ \n  |  | \n  |    \n  |    \n  |    \n_____\n",
+            // Stage 4: 4 incorrect guesses (Head)
+            "  ____ \n  |  | \n  |  O \n  |    \n  |    \n_____\n",
+            // Stage 5: 5 incorrect guesses (Body)
+            "  ____ \n  |  | \n  |  O \n  |  | \n  |    \n_____\n",
+            // Stage 6: 6 incorrect guesses (Left Arm)
+            "  ____ \n  |  | \n  |  O \n  | /| \n  |    \n_____\n",
+            // Stage 7: 7 incorrect guesses (Right Arm)
+            "  ____ \n  |  | \n  |  O \n  | /|\\ \n  |    \n_____\n",
+            // Stage 8: 8 incorrect guesses (Loss)
+            "  ____ \n  |  | \n  |  O \n  | /|\\ \n  | / \\ \n_____\n"
+        ];
+
+        // --- GAME CONFIGURATION ---
+        const DIFFICULTY_LEVELS = {
+            "easy": {
+                "guesses": 8,
+                "words": [
+                    "cat", "dog", "sun", "moon", "star", "code", "run", "jump", "tree", "easy", "go", "one", "won", "cute",
+                    "ball", "lamp", "desk", "milk", "door", "walk", "sing", "bird", "fish", "book", "page", "kite", "wind"
+                ]
+            },
+            "medium": {
+                "guesses": 6,
+                "words": [
+                    "python", "gemini", "script", "module", "string", "array", "class",
+                    "basket", "window", "orange", "yellow", "winter", "summer", "school", "pencil", "coffee", "island", "remote", "planet", "garden"
+                ]
+            },
+            "hard": {
+                "guesses": 4,
+                "words": [
+                    "developer", "algorithm", "concurrency", "architecture", "nonblocking",
+                    "xylophone", "juxtapose", "difficulty", "pneumonia", "labyrinth", "quadruple", "knowledge", "flourish", "synergy", "paradigm"
+                ]
+            }
+        };
+
+        // --- GAME STATE ---
+        var gameState = {
+            secretWord: '',
+            displayWord: [],
+            guessedLetters: new Set(),
+            incorrectGuesses: 0,
+            maxGuesses: 0,
+            isGameOver: false,
+            hintUsed: false,
+            scrambleUsed: false, // NEW: Track if scramble hint was used
+            hintCost: 2,
+            scrambleCost: 3, // NEW: Cost for the scramble hint
+            currentDifficulty: '' 
+        };
+
+        // --- DOM Elements ---
+        var D = {
+            difficultyScreen: document.getElementById('difficultyScreen'),
+            gamePlayScreen: document.getElementById('gamePlayScreen'),
+            wordDisplay: document.getElementById('wordDisplay'),
+            guessesLeft: document.getElementById('guessesLeft'),
+            guessedLetters: document.getElementById('guessedLetters'),
+            guessInput: document.getElementById('guessInput'),
+            guessButton: document.getElementById('guessButton'),
+            messageArea: document.getElementById('messageArea'),
+            nextWordButton: document.getElementById('nextWordButton'),
+            difficultySelectButton: document.getElementById('difficultySelectButton'),
+            inputArea: document.getElementById('inputArea'),
+            hintButton: document.getElementById('hintButton'),
+            scrambleButton: document.getElementById('scrambleButton'), // NEW
+            scrambledArea: document.getElementById('scrambledArea'), // NEW
+            scrambledDisplay: document.getElementById('scrambledDisplay'), // NEW
+            hangmanVisual: document.getElementById('hangmanVisual') 
+        };
+        
+        // --- UTILITY FUNCTIONS ---
+
+        /** NEW: Shuffles the letters of a word. */
+        function scrambleString(word) {
+            let parts = word.split('');
+            for (let i = parts.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [parts[i], parts[j]] = [parts[j], parts[i]];
+            }
+            return parts.join('');
+        }
+
+        // --- GAME FLOW FUNCTIONS ---
+
+        /** Chooses a word and initializes game state for the selected difficulty. */
+        function startGame(difficulty) {
+            const settings = DIFFICULTY_LEVELS[difficulty];
+            
+            // Choose word and set max guesses
+            const words = settings.words;
+            const secretWord = words[Math.floor(Math.random() * words.length)];
+            
+            // Reset game state
+            gameState = {
+                secretWord: secretWord,
+                displayWord: Array(secretWord.length).fill('_'),
+                guessedLetters: new Set(),
+                incorrectGuesses: 0,
+                maxGuesses: settings.guesses,
+                isGameOver: false,
+                hintUsed: false,
+                scrambleUsed: false,
+                hintCost: 2,
+                scrambleCost: 3,
+                currentDifficulty: difficulty
+            };
+            
+            // Configure UI for start
+            D.difficultyScreen.classList.add('hidden');
+            D.gamePlayScreen.classList.remove('hidden');
+            D.guessInput.focus();
+            D.hintButton.disabled = false;
+            D.scrambleButton.disabled = false; // Enable scramble button
+            D.nextWordButton.classList.add('hidden');
+            D.difficultySelectButton.classList.add('hidden');
+            D.scrambledArea.classList.add('hidden'); // Hide scrambled area
+            D.guessInput.placeholder = "Enter letter or word";
+            
+            updateUI();
+        }
+
+        /** Updates the HTML elements based on the current game state. */
+        function updateUI(message = '') {
+            D.wordDisplay.textContent = gameState.displayWord.join(' ');
+            
+            // Display Hangman Visual
+            const maxStages = HANGMAN_STAGES.length - 1;
+            const stageIndex = gameState.incorrectGuesses;
+            D.hangmanVisual.textContent = HANGMAN_STAGES[Math.min(stageIndex, maxStages)];
+
+            // Ensure guesses left does not go below zero when hint is used
+            const remaining = Math.max(0, gameState.maxGuesses - gameState.incorrectGuesses);
+            D.guessesLeft.textContent = remaining;
+            
+            // Display guessed letters
+            const sortedLetters = Array.from(gameState.guessedLetters).sort().join(', ');
+            D.guessedLetters.textContent = sortedLetters || 'None';
+
+            // Handle messages
+            if (message) {
+                D.messageArea.innerHTML = message;
+                D.messageArea.classList.remove('hidden', 'bg-red-100', 'bg-green-100', 'bg-yellow-100', 'bg-gray-100', 'bg-emerald-100');
+                if (gameState.isGameOver) {
+                    D.messageArea.classList.add(message.includes('Congratulations') ? 'bg-green-100' : 'bg-red-100');
+                } else if (message.includes('Hint used')) {
+                     D.messageArea.classList.add('bg-yellow-100');
+                } else if (message.includes('Scramble solved')) {
+                     D.messageArea.classList.add('bg-emerald-100');
+                } else {
+                    // Default message style (neutral)
+                    D.messageArea.classList.add('bg-gray-100');
+                }
+            } else {
+                D.messageArea.classList.add('hidden');
+            }
+
+            checkGameOver();
+        }
+
+        /** Handles the player's guess input, deciding if it's a letter or a word. */
+        function handleGuess() {
+            if (gameState.isGameOver) return;
+
+            const guess = D.guessInput.value.toLowerCase().trim();
+            D.guessInput.value = '';
+            D.guessInput.focus();
+
+            if (!guess) {
+                 updateUI("Please enter a letter or your full word guess.");
+                 return;
+            }
+
+            // Word Guess Logic: Triggered if the input length is > 1 OR if the scramble hint was used
+            if (guess.length > 1 || gameState.scrambleUsed) {
+                handleWordGuess(guess);
+            } 
+            // Letter Guess Logic
+            else if (guess.length === 1 && /[a-z]/.test(guess)) {
+                handleLetterGuess(guess);
+            } else {
+                updateUI("Invalid input. Enter a single letter or a full word.");
+            }
+        }
+
+        /** Processes a single letter guess (standard Hangman). */
+        function handleLetterGuess(guess) {
+            if (gameState.guessedLetters.has(guess)) {
+                updateUI(`You already guessed '${guess}'. Try a new letter.`);
+                return;
+            }
+
+            gameState.guessedLetters.add(guess);
+            let message = '';
+            let isCorrect = false;
+
+            for (let i = 0; i < gameState.secretWord.length; i++) {
+                if (gameState.secretWord[i] === guess) {
+                    gameState.displayWord[i] = guess;
+                    isCorrect = true;
+                }
+            }
+
+            if (isCorrect) {
+                message = `Correct! '${guess.toUpperCase()}' is in the word.`;
+            } else {
+                gameState.incorrectGuesses++;
+                message = `Incorrect! '${guess.toUpperCase()}' is not in the word.`;
+            }
+
+            updateUI(message);
+        }
+
+        /** NEW: Processes a full word guess. */
+        function handleWordGuess(guess) {
+            if (guess === gameState.secretWord) {
+                gameState.isGameOver = true;
+                // Reveal the word fully upon successful word guess
+                gameState.displayWord = gameState.secretWord.split(''); 
+                updateUI(`✨ Scramble solved! Congratulations, you guessed the word: ${gameState.secretWord.toUpperCase()}!`);
+            } else {
+                gameState.incorrectGuesses++;
+                // If scramble was used, it's a clear miss
+                if (gameState.scrambleUsed) {
+                    updateUI(`❌ Wrong word! That cost you 1 guess. Try again with the scrambled letters or switch to letters.`);
+                } else {
+                    // If word guess without scramble, warn user but still penalize
+                    updateUI(`❌ You guessed a full word (${guess.toUpperCase()}) but it was wrong! That cost you 1 guess.`);
+                }
+            }
+            updateUI();
+        }
+
+        /** Provides a random, un-guessed letter as a hint, costing 2 incorrect guesses. */
+        function handleHint() {
+            if (gameState.isGameOver || gameState.hintUsed) return;
+            
+            // Ensure player has enough guesses left to afford the hint
+            if ((gameState.maxGuesses - gameState.incorrectGuesses) < gameState.hintCost) {
+                updateUI(`Not enough guesses! Hint costs ${gameState.hintCost} guesses.`);
+                return;
+            }
+
+            // 1. Identify unique letters not yet revealed
+            const uniqueUnrevealed = new Set();
+            for (let i = 0; i < gameState.secretWord.length; i++) {
+                if (gameState.displayWord[i] === '_') {
+                    uniqueUnrevealed.add(gameState.secretWord[i]);
+                }
+            }
+            
+            if (uniqueUnrevealed.size === 0) {
+                updateUI("The word is already complete!");
+                return;
+            }
+
+            // 2. Select a random unique letter to reveal
+            const hintLetter = Array.from(uniqueUnrevealed)[Math.floor(Math.random() * uniqueUnrevealed.size)];
+            
+            // 3. Apply cost and update hint state
+            gameState.incorrectGuesses += gameState.hintCost;
+            gameState.hintUsed = true;
+            D.hintButton.disabled = true;
+
+            // 4. Reveal the letter in the display and mark as guessed
+            for (let i = 0; i < gameState.secretWord.length; i++) {
+                if (gameState.secretWord[i] === hintLetter) {
+                    gameState.displayWord[i] = hintLetter;
+                }
+            }
+            gameState.guessedLetters.add(hintLetter);
+
+            updateUI(`Hint used! Revealed **'${hintLetter.toUpperCase()}'** (Cost: ${gameState.hintCost} Guesses).`);
+        }
+        
+        /** NEW: Reveals the scrambled word for a cost. */
+        function handleScrambleHint() {
+            if (gameState.isGameOver || gameState.scrambleUsed) return;
+            
+            // Ensure player has enough guesses left to afford the scramble
+            if ((gameState.maxGuesses - gameState.incorrectGuesses) < gameState.scrambleCost) {
+                updateUI(`Not enough guesses! Solving costs ${gameState.scrambleCost} guesses.`);
+                return;
+            }
+
+            // Apply cost and update state
+            gameState.incorrectGuesses += gameState.scrambleCost;
+            gameState.scrambleUsed = true;
+            D.scrambleButton.disabled = true;
+
+            // Scramble the word and display it
+            const scrambledWord = scrambleString(gameState.secretWord);
+            D.scrambledDisplay.textContent = scrambledWord.toUpperCase().split('').join(' ');
+            D.scrambledArea.classList.remove('hidden');
+            
+            D.guessInput.placeholder = "Enter the unscrambled word...";
+            D.guessInput.maxLength = gameState.secretWord.length; // Set max length to the word length
+
+            updateUI(`Scramble solved! The letters are revealed (Cost: ${gameState.scrambleCost} Guesses). Now try to guess the full word!`);
+        }
+
+
+        /** Checks for win/loss conditions and updates game state accordingly. */
+        function checkGameOver() {
+            let finalMessage = '';
+
+            // Win condition
+            if (!gameState.displayWord.includes('_')) {
+                gameState.isGameOver = true;
+                if (!finalMessage) finalMessage = `🎉 Congratulations! You guessed the word: ${gameState.secretWord.toUpperCase()}!`;
+            } 
+            // Loss condition
+            else if (gameState.incorrectGuesses >= gameState.maxGuesses) {
+                gameState.isGameOver = true;
+                finalMessage = `😭 GAME OVER! The word was: ${gameState.secretWord.toUpperCase()}.`;
+            }
+
+            if (gameState.isGameOver) {
+                D.guessInput.disabled = true;
+                D.guessButton.disabled = true;
+                D.hintButton.disabled = true;
+                D.scrambleButton.disabled = true;
+                
+                // Show game end buttons
+                D.nextWordButton.classList.remove('hidden');
+                D.difficultySelectButton.classList.remove('hidden');
+
+                updateUI(finalMessage);
+                D.inputArea.classList.add('hidden');
+            } else {
+                 D.guessInput.disabled = false;
+                 D.guessButton.disabled = false;
+                 
+                 // Re-enable hint if not used AND still affordable
+                 const remaining = gameState.maxGuesses - gameState.incorrectGuesses;
+                 
+                 if (!gameState.hintUsed && remaining >= gameState.hintCost) {
+                    D.hintButton.disabled = false;
+                 } else {
+                    D.hintButton.disabled = true;
+                 }
+                 
+                 // Re-enable scramble if not used AND still affordable
+                 if (!gameState.scrambleUsed && remaining >= gameState.scrambleCost) {
+                    D.scrambleButton.disabled = false;
+                 } else {
+                    D.scrambleButton.disabled = true;
+                 }
+                 
+                 D.inputArea.classList.remove('hidden');
+            }
+        }
+        
+        /** Starts a new game immediately with the current difficulty level. */
+        function nextWord() {
+            if (gameState.currentDifficulty) {
+                startGame(gameState.currentDifficulty);
+            } else {
+                returnToDifficulty(); // Should not happen if game was started correctly
+            }
+        }
+
+        /** Resets the game to the difficulty selection screen. */
+        function returnToDifficulty() {
+            D.gamePlayScreen.classList.add('hidden');
+            D.difficultyScreen.classList.remove('hidden');
+            D.nextWordButton.classList.add('hidden');
+            D.difficultySelectButton.classList.add('hidden');
+            D.messageArea.classList.add('hidden');
+        }
+
+        /** Event listener for pressing Enter on the input field */
+        document.addEventListener('DOMContentLoaded', () => {
+            D.guessInput.addEventListener('keypress', (event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    handleGuess();
+                }
+            });
+        });
+        
+    </script>
+</body>
+</html>
